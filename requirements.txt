@@ -1,8 +1,5 @@
-streamlit>=1.35
-pandas
-numpy
-joblib
-# PENTING: samakan versi scikit-learn dengan versi di Google Colab tempat model disimpan.
-# Jalankan di Colab: import sklearn; print(sklearn.__version__)
-# Lalu ganti baris di bawah, contoh: scikit-learn==1.6.1
-scikit-learn
+streamlit
+pandas==2.2.3
+numpy==2.4.6
+joblib==1.6.0
+scikit-learn==1.6.1
