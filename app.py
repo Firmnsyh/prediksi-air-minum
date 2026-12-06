@@ -1,8 +1,7 @@
 # Aplikasi Streamlit: Klasifikasi Kelayakan Air Minum (CRISP-DM)
-import warnings
+import json
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -10,7 +9,7 @@ import streamlit as st
 st.set_page_config(page_title="Prediksi Kelayakan Air Minum", layout="wide")
 
 # File model berada di folder yang sama dengan app.py
-FILE_MODEL = Path(__file__).parent / "model_kelayakan_air.joblib"
+FILE_MODEL = Path(__file__).parent / "model_kelayakan_air.json"
 
 FITUR = ["ph", "Hardness", "Solids", "Chloramines", "Sulfate",
          "Conductivity", "Organic_carbon", "Trihalomethanes", "Turbidity"]
@@ -51,13 +50,36 @@ CONTOH = {
 }
 
 
+class ModelPohon:
+    """Decision Tree yang dibaca dari file JSON, tanpa membutuhkan scikit-learn."""
+
+    def __init__(self, paket):
+        self.feature_names_in_ = list(paket["fitur"])
+        self.median = np.array(paket["median"], dtype=float)
+        self.kiri = np.array(paket["children_left"])
+        self.kanan = np.array(paket["children_right"])
+        self.fitur = np.array(paket["feature"])
+        self.ambang = np.array(paket["threshold"], dtype=float)
+        nilai = np.array(paket["value"], dtype=float)
+        self.proba = nilai / nilai.sum(axis=1, keepdims=True)
+
+    def predict_proba(self, df):
+        X = df[self.feature_names_in_].to_numpy(dtype=float)
+        X = np.where(np.isnan(X), self.median, X).astype(np.float32)  # isi data kosong dengan median
+        hasil = np.zeros((len(X), self.proba.shape[1]))
+        for i, x in enumerate(X):
+            node = 0
+            while self.kiri[node] != -1:
+                node = self.kiri[node] if x[self.fitur[node]] <= self.ambang[node] else self.kanan[node]
+            hasil[i] = self.proba[node]
+        return hasil
+
+
 @st.cache_resource
 def load_model():
-    with warnings.catch_warnings(record=True) as catatan:
-        warnings.simplefilter("always")
-        model = joblib.load(FILE_MODEL)
-    peringatan = [str(c.message) for c in catatan if "version" in str(c.message).lower()]
-    return model, peringatan
+    with open(FILE_MODEL) as f:
+        paket = json.load(f)
+    return ModelPohon(paket), []
 
 
 def terapkan_contoh():
@@ -96,8 +118,7 @@ try:
 except Exception as e:
     st.title("Klasifikasi Kelayakan Air Minum")
     st.error(f"Model gagal dimuat: {e}")
-    st.write("Penyebab umum: versi scikit-learn di server berbeda dengan versi di Colab. "
-             "Periksa file requirements.txt dan pastikan file model_kelayakan_air.joblib ada di repositori.")
+    st.write("Pastikan file model_kelayakan_air.json berada di folder yang sama dengan app.py di repositori.")
     st.stop()
 
 FITUR_MODEL = list(getattr(model, "feature_names_in_", FITUR))
